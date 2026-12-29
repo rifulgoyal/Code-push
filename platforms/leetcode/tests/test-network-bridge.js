@@ -58,7 +58,33 @@ assert.equal(hooks.classifyRequest(
   {}
 ), null);
 
+
+assert.deepEqual(
+  JSON.parse(JSON.stringify(hooks.parseXhrResponse({ responseType: "json", response: { state: "SUCCESS" } }))),
+  { state: "SUCCESS" }
+);
+assert.deepEqual(
+  JSON.parse(JSON.stringify(hooks.parseXhrResponse({ responseType: "text", responseText: JSON.stringify({ state: "SUCCESS" }) }))),
+  { state: "SUCCESS" }
+);
+assert.deepEqual(
+  JSON.parse(JSON.stringify(hooks.parseXhrResponse({ responseType: "", responseText: JSON.stringify({ state: "SUCCESS" }) }))),
+  { state: "SUCCESS" }
+);
+
 (async () => {
+  const blobResult = await hooks.parseXhrResponse({
+    responseType: "blob",
+    response: { text: async () => JSON.stringify({ submission_id: 123 }) }
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(blobResult)), { submission_id: 123 });
+
+  const unsupportedResponse = { responseType: "arraybuffer" };
+  Object.defineProperty(unsupportedResponse, "responseText", {
+    get() { throw new Error("responseText must not be accessed for unsupported response types"); }
+  });
+  assert.equal(hooks.parseXhrResponse(unsupportedResponse), undefined);
+
   const sent = [];
   const response = { clone: () => ({ json: async () => ({ submission_id: 123 }) }) };
   const secondWindow = {

@@ -115,6 +115,16 @@
     });
   };
 
+  function parseXhrResponse(xhr) {
+    const responseType = xhr.responseType || "";
+    if (responseType === "json") return xhr.response;
+    if (responseType === "" || responseType === "text") return JSON.parse(xhr.responseText);
+    if (responseType === "blob" && xhr.response && typeof xhr.response.text === "function") {
+      return xhr.response.text().then(text => JSON.parse(text));
+    }
+    return undefined;
+  }
+
   const XHR = window.XMLHttpRequest;
   const originalOpen = XHR.prototype.open;
   const originalSend = XHR.prototype.send;
@@ -134,8 +144,9 @@
         const requestInfo = classifyRequest(requestUrl, method, requestBody);
         if (!requestInfo) return;
         try {
-          const result = this.responseType === "json" ? this.response : JSON.parse(this.responseText);
-          publish(requestInfo, requestUrl, requestBody, result);
+          Promise.resolve(parseXhrResponse(this)).then(result => {
+            if (result !== undefined) publish(requestInfo, requestUrl, requestBody, result);
+          }).catch(error => console.warn("[Code-push] Could not read LeetCode XHR response.", error));
         } catch (error) {
           console.warn("[Code-push] Could not read LeetCode XHR response.", error);
         }
@@ -145,7 +156,7 @@
   };
 
   if (window.__PCS_TEST_MODE__) {
-    window.__PCS_TEST_HOOKS__ = { parseRequestBody, classifyRequest, isPotentialRequest };
+    window.__PCS_TEST_HOOKS__ = { parseRequestBody, classifyRequest, isPotentialRequest, parseXhrResponse };
   }
 
   console.info("[Code-push] LeetCode MAIN-world network bridge active.");
