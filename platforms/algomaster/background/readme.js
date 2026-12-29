@@ -8,7 +8,7 @@ export function buildReadme(sub, solutionFiles = []) {
   const code = String(sub.code || "").replace(/^\uFEFF/, "").trimEnd();
   const fence = codeFence(code);
   const difficulty = markdownCell(sub.difficulty || "Unknown");
-  const difficultyColor = ({ Easy: "2ea44a", Medium: "d29922", Hard: "d73a49" })[difficulty] || "6e7781";
+  const difficultyColor = ({ Easy: "2ea44f", Medium: "d29922", Hard: "d73a49" })[difficulty] || "6e7781";
   const platformBadgeLabel = encodeURIComponent(platformName);
   const platformBadge = "[![" + platformName + "](https://img.shields.io/badge/" + platformBadgeLabel + "-Problem%20page-2563eb?style=for-the-badge)](" + sub.url + ")";
   let originalBadge = "";
