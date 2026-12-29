@@ -80,6 +80,10 @@ const context = {
   fetch: async () => ({ ok: true, json: async () => curriculum }),
 };
 vm.runInNewContext(
+  fs.readFileSync(path.join(__dirname, "../../../shared/content/submission-workflow.js"), "utf8"),
+  context
+);
+vm.runInNewContext(
   fs.readFileSync(path.join(__dirname, "../content/algomaster.js"), "utf8"),
   context
 );

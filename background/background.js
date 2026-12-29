@@ -504,10 +504,15 @@ async function createSubmissionCommit(token, repo, files, message) {
 
 async function updateStats(submission) {
   const stored = await chrome.storage.local.get(["stats", "statsVersion", "syncedProblems"]);
-  // Version 3 counts unique AlgoMaster problem URL slugs, not accepted attempts.
-  // Legacy counters were attempt-based and could overcount repeated submissions.
-  const problems = stored.statsVersion === 3 ? (stored.syncedProblems || {}) : {};
-  const problemId = toSlug(submission.problemSlug || submission.problemId || submission.problemTitle || "unknown").replace(/^dsa-/, "");
+  // Version 4 scopes canonical problem slugs by platform. Version 3 contained only AlgoMaster slugs.
+  const problems = stored.statsVersion === 4
+    ? (stored.syncedProblems || {})
+    : stored.statsVersion === 3
+      ? Object.fromEntries(Object.entries(stored.syncedProblems || {}).map(([key, value]) => ["algomaster:" + key, value]))
+      : {};
+  const platform = toSlug(submission.platform || "AlgoMaster") || "algomaster";
+  const canonicalProblemId = toSlug(submission.problemSlug || submission.problemId || submission.problemTitle || "unknown").replace(/^dsa-/, "");
+  const problemId = platform + ":" + canonicalProblemId;
   const difficulty = ["Easy", "Medium", "Hard"].includes(submission.difficulty)
     ? submission.difficulty.toLowerCase()
     : "unknown";
@@ -526,12 +531,12 @@ async function updateStats(submission) {
     }
   }
 
-  await chrome.storage.local.set({ stats, statsVersion: 3, syncedProblems: problems });
+  await chrome.storage.local.set({ stats, statsVersion: 4, syncedProblems: problems });
 }
 
 async function getStats() {
   const stored = await chrome.storage.local.get(["stats", "statsVersion"]);
-  return stored.statsVersion === 3 && stored.stats
+  return [3, 4].includes(stored.statsVersion) && stored.stats
     ? stored.stats
     : { easy: 0, medium: 0, hard: 0, total: 0, languages: {}, lastSolvedAt: null };
 }
@@ -545,7 +550,8 @@ function toSlug(title) {
 function languageExtension(lang) {
   const map = {
     python: "py", python3: "py", javascript: "js", typescript: "ts",
-    java: "java", cpp: "cpp", "c++": "cpp", c: "c", cs: "cs", "c#": "cs",
+    java: "java", cpp: "cpp", "c++": "cpp", c: "c", cs: "cs", csharp: "cs", "c#": "cs", golang: "go",
+    mysql: "sql", mssql: "sql", oraclesql: "sql",
     ruby: "rb", swift: "swift", kotlin: "kt", go: "go", rust: "rs",
     scala: "scala", php: "php", dart: "dart", r: "r"
   };
@@ -611,7 +617,7 @@ async function buildReadme(sub, token, repo, folder, submittedSolutionFile) {
     ["Topics", (sub.topics || []).join(", ")],
     ["Company tags", (sub.companies || []).join(", ")],
     ["Frequency", sub.frequency],
-    ["AlgoMaster page", sub.url],
+    ["Platform page", sub.url],
     ["Original problem", sub.externalUrl],
     ["Language", sub.language],
     ["Approach", sub.approachName],
