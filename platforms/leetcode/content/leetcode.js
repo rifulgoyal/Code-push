@@ -26,6 +26,7 @@
     return {
       slug,
       questionId,
+      questionFrontendId: String(question.questionFrontendId || "").trim(),
       title: String(question.title || question.questionTitle || "").trim(),
       difficulty: String(question.difficulty || "Unknown"),
       content: String(question.content || ""),
@@ -80,6 +81,7 @@
       problemId: metadata.slug,
       problemSlug: metadata.slug,
       platformProblemId: metadata.questionId,
+      platformProblemNumber: metadata.questionFrontendId,
       problemTitle: metadata.title || metadata.slug.replace(/-/g, " ").replace(/\b\w/g, value => value.toUpperCase()),
       difficulty: ["Easy", "Medium", "Hard"].includes(metadata.difficulty) ? metadata.difficulty : "Unknown",
       classificationStatus: "needs-review",
@@ -96,7 +98,6 @@
       runtime: parseNumber(result.status_runtime) ?? parseNumber(result.display_runtime),
       memory,
       url: "https://leetcode.com/problems/" + metadata.slug + "/",
-      externalUrl: "https://leetcode.com/problems/" + metadata.slug + "/",
       submissionId: record.submissionId,
       timestamp: record.timestamp
     };

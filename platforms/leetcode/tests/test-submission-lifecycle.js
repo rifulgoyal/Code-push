@@ -35,14 +35,14 @@ const hooks = windowStub.__PCS_TEST_HOOKS__;
 const listener = listeners.message;
 const send = data => listener({ source: windowStub, origin: location.origin, data });
 
-const metadataFor = (slug, questionId, title = "Two Sum") => ({
+const metadataFor = (slug, questionId, title = "Two Sum", questionFrontendId = questionId) => ({
   source: "code-push-leetcode",
   type: "leetcode-network-response",
   requestInfo: { kind: "questionDetail", slug },
   requestBody: { variables: { titleSlug: slug } },
   requestUrl: "https://leetcode.com/graphql/",
   response: { data: { question: {
-    questionId, questionFrontendId: questionId, title,
+    questionId, questionFrontendId, title,
     titleSlug: slug, difficulty: "Easy", content: "<p>Given an array.</p>",
     topicTags: [{ name: "Array" }, { name: "Hash Table" }]
   } } }
@@ -110,7 +110,7 @@ assert.equal(processed.length, 2, "a check result for another question must not 
 
 // Independent concurrent submissions must not cross-match their source code.
 send(metadataFor("two-sum", "1"));
-send(metadataFor("add-two-numbers", "2", "Add Two Numbers"));
+send(metadataFor("add-two-numbers", "2", "Add Two Numbers", "2235"));
 send(submit("2227684297", "two-sum", "1", "class TwoSum {}"));
 send(submit("2227684298", "add-two-numbers", "2", "class AddTwoNumbers {}"));
 send(check("2227684298", "2"));
@@ -118,6 +118,8 @@ send(check("2227684297", "1"));
 assert.equal(processed.length, 4);
 assert.equal(processed[2].submission.code, "class AddTwoNumbers {}");
 assert.equal(processed[2].submission.problemSlug, "add-two-numbers");
+assert.equal(processed[2].submission.platformProblemId, "2");
+assert.equal(processed[2].submission.platformProblemNumber, "2235");
 assert.equal(processed[3].submission.code, "class TwoSum {}");
 assert.equal(processed[3].submission.problemSlug, "two-sum");
 
