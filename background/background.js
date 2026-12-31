@@ -347,7 +347,7 @@ async function analyzeSubmission(submission) {
     const duplicate = findDuplicateSolution(fingerprints, state.index.solutions, language);
     const approachSuggestion = await detectSubmissionApproach(submission);
     const names = state.solutionFiles.concat(state.index.solutions.map(solution => solution.filename).filter(Boolean));
-    return { success: true, duplicate, fingerprints, suggestedFileName: getNextSolutionFileName(extension, names) };
+    return { success: true, duplicate, fingerprints, approachSuggestion, suggestedFileName: getNextSolutionFileName(extension, names) };
   } catch (error) {
     return { error: error.message || "Could not compare the submitted solution." };
   }

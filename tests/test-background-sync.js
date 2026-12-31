@@ -46,6 +46,31 @@ function response(status, data) {
 
 (async () => {
   ({ parse: parsePython } = await import("../vendor/python-ast.mjs"));
+
+  const analysisContext = makeContext(async url => {
+    const pathname = decodeURIComponent(new URL(url).pathname);
+    if (pathname.endsWith("/approach-check/approaches.json") || pathname.endsWith("/approach-check")) {
+      return response(404, { message: "Not Found" });
+    }
+    throw new Error("Unexpected analysis request: " + pathname);
+  }, { github_token: "token", selected_repo: "owner/repo" });
+  const approachAnalysis = await analysisContext.hooks.analyzeSubmission({
+    platform: "AlgoMaster",
+    problemId: "approach-check",
+    problemSlug: "approach-check",
+    problemTitle: "Approach Check",
+    mainTopic: "Arrays",
+    subtopic: "Traversal",
+    classificationStatus: "mapped",
+    language: "python",
+    code: "class Solution:\\n    def solve(self, nums):\\n        nums.sort()\\n        return nums[-1]",
+    approachCatalogue: ["Approach 1: Sorting"]
+  });
+  assert.equal(approachAnalysis.success, true);
+  assert.equal(approachAnalysis.approachSuggestion.name, "Sorting",
+    "background analysis must return its detected approach to the review workflow");
+  assert.equal(approachAnalysis.approachSuggestion.catalogueLabel, "Approach 1: Sorting");
+  assert.equal(approachAnalysis.approachSuggestion.confidence, "high");
   assert.equal(source.includes("stats-trigger.json"), false, "the obsolete stats trigger must be removed");
 
   const calls = [];
