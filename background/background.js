@@ -1,4 +1,6 @@
 import { parse as parsePython } from "../vendor/python-ast.mjs";
+import "../auth-config.js";
+import { buildReadme as renderPlatformReadme } from "./readme-dispatcher.js";
 import "../analysis/fingerprints.js";
 import "../analysis/approach-detector.js";
 
@@ -22,6 +24,7 @@ function enqueueGitHubPush(submission) {
 // ── GitHub OAuth token handling ────────────────────────────────────────────
 
 const GITHUB_OAUTH_TOKEN_URL = "https://github.com/login/oauth/access_token";
+const GITHUB_OAUTH_CLIENT_ID = String(globalThis.CODE_PUSH_GITHUB_CLIENT_ID || "").trim();
 let tokenRefreshPromise = null;
 
 function getOAuthErrorMessage(data, fallback) {
@@ -109,7 +112,7 @@ async function getGitHubToken() {
         "Content-Type": "application/x-www-form-urlencoded"
       },
       body: new URLSearchParams({
-        client_id: stored.github_client_id || "",
+        client_id: stored.github_client_id || GITHUB_OAUTH_CLIENT_ID,
         grant_type: "refresh_token",
         refresh_token: stored.github_refresh_token
       })
@@ -346,7 +349,7 @@ async function analyzeSubmission(submission) {
     const duplicate = findDuplicateSolution(fingerprints, state.index.solutions, language);
     const approachSuggestion = await detectSubmissionApproach(submission);
     const names = state.solutionFiles.concat(state.index.solutions.map(solution => solution.filename).filter(Boolean));
-    return { success: true, duplicate, fingerprints, suggestedFileName: getNextSolutionFileName(extension, names) };
+    return { success: true, duplicate, fingerprints, approachSuggestion, suggestedFileName: getNextSolutionFileName(extension, names) };
   } catch (error) {
     return { error: error.message || "Could not compare the submitted solution." };
   }
@@ -407,6 +410,29 @@ async function pushToGitHub(submission) {
 function getProblemFolder(submission) {
   const platform = String(submission.platform || "AlgoMaster").trim() || "AlgoMaster";
   const platformFolder = platform === "AlgoMaster" ? "AlgoMaster" : toSlug(platform);
+  const problemTitle = String(submission.problemTitle || submission.problemId || "Unknown Problem").trim();
+  const problemSlug = toSlug(submission.problemSlug || submission.problemId || "")
+    .replace(/^dsa-/, "") || toSlug(problemTitle) || "unknown-problem";
+
+  if (platform.toLowerCase() === "leetcode") {
+    const difficultyValue = String(submission.difficulty || "").trim().toLowerCase();
+    const difficultyFolder = ["easy", "medium", "hard"].includes(difficultyValue)
+      ? difficultyValue
+      : "uncategorized";
+    const problemNumber = String(submission.platformProblemNumber || "").trim();
+    const folderName = /^\d+$/.test(problemNumber)
+      ? problemNumber.padStart(4, "0") + "-" + problemSlug
+      : problemSlug;
+    const warnings = [];
+    if (difficultyFolder === "uncategorized") warnings.push("LeetCode difficulty was unavailable; saved under leetcode/uncategorized.");
+    if (!/^\d+$/.test(problemNumber)) warnings.push("LeetCode problem number was unavailable; the folder uses its slug.");
+    return {
+      folder: `${platformFolder}/${difficultyFolder}/${folderName}`,
+      problemTitle,
+      classificationWarning: warnings.join(" ")
+    };
+  }
+
   const mainTopic = String(submission.mainTopic || "").trim();
   const subtopic = String(submission.subtopic || "").trim();
   const topicFolder = toSlug(mainTopic || "Uncategorized");
@@ -415,9 +441,6 @@ function getProblemFolder(submission) {
   const classificationWarning = isMapped
     ? ""
     : `No static ${platform} curriculum mapping was found. Saved under ${platformFolder}/Uncategorized/General; review the problem README metadata.`;
-  const problemTitle = String(submission.problemTitle || submission.problemId || "Unknown Problem").trim();
-  const problemSlug = toSlug(submission.problemSlug || submission.problemId || "")
-    .replace(/^dsa-/, "") || toSlug(problemTitle) || "unknown-problem";
 
   return {
     folder: `${platformFolder}/${topicFolder}/${subtopicFolder}/${problemSlug}`,
@@ -504,10 +527,15 @@ async function createSubmissionCommit(token, repo, files, message) {
 
 async function updateStats(submission) {
   const stored = await chrome.storage.local.get(["stats", "statsVersion", "syncedProblems"]);
-  // Version 3 counts unique AlgoMaster problem URL slugs, not accepted attempts.
-  // Legacy counters were attempt-based and could overcount repeated submissions.
-  const problems = stored.statsVersion === 3 ? (stored.syncedProblems || {}) : {};
-  const problemId = toSlug(submission.problemSlug || submission.problemId || submission.problemTitle || "unknown").replace(/^dsa-/, "");
+  // Version 4 scopes canonical problem slugs by platform. Version 3 contained only AlgoMaster slugs.
+  const problems = stored.statsVersion === 4
+    ? (stored.syncedProblems || {})
+    : stored.statsVersion === 3
+      ? Object.fromEntries(Object.entries(stored.syncedProblems || {}).map(([key, value]) => ["algomaster:" + key, value]))
+      : {};
+  const platform = toSlug(submission.platform || "AlgoMaster") || "algomaster";
+  const canonicalProblemId = toSlug(submission.problemSlug || submission.problemId || submission.problemTitle || "unknown").replace(/^dsa-/, "");
+  const problemId = platform + ":" + canonicalProblemId;
   const difficulty = ["Easy", "Medium", "Hard"].includes(submission.difficulty)
     ? submission.difficulty.toLowerCase()
     : "unknown";
@@ -526,12 +554,12 @@ async function updateStats(submission) {
     }
   }
 
-  await chrome.storage.local.set({ stats, statsVersion: 3, syncedProblems: problems });
+  await chrome.storage.local.set({ stats, statsVersion: 4, syncedProblems: problems });
 }
 
 async function getStats() {
   const stored = await chrome.storage.local.get(["stats", "statsVersion"]);
-  return stored.statsVersion === 3 && stored.stats
+  return [3, 4].includes(stored.statsVersion) && stored.stats
     ? stored.stats
     : { easy: 0, medium: 0, hard: 0, total: 0, languages: {}, lastSolvedAt: null };
 }
@@ -545,7 +573,8 @@ function toSlug(title) {
 function languageExtension(lang) {
   const map = {
     python: "py", python3: "py", javascript: "js", typescript: "ts",
-    java: "java", cpp: "cpp", "c++": "cpp", c: "c", cs: "cs", "c#": "cs",
+    java: "java", cpp: "cpp", "c++": "cpp", c: "c", cs: "cs", csharp: "cs", "c#": "cs", golang: "go",
+    mysql: "sql", mssql: "sql", oraclesql: "sql",
     ruby: "rb", swift: "swift", kotlin: "kt", go: "go", rust: "rs",
     scala: "scala", php: "php", dart: "dart", r: "r"
   };
@@ -557,111 +586,14 @@ function buildSolutionFile(sub) {
   return (sub.code || "").replace(/^\uFEFF/, "").trimEnd() + "\n";
 }
 
-function markdownCell(value) {
-  return String(value ?? "Not available").replace(/\|/g, "\\|").replace(/[\r\n]+/g, " ").trim() || "Not available";
-}
 
 async function buildReadme(sub, token, repo, folder, submittedSolutionFile) {
-  const platformName = String(sub.platform || "AlgoMaster");
-  const date = new Date(sub.timestamp || Date.now()).toISOString().slice(0, 10);
   const solutionFiles = await listSolutionFiles(token, repo, folder);
   if (submittedSolutionFile && !solutionFiles.includes(submittedSolutionFile)) {
     solutionFiles.push(submittedSolutionFile);
     solutionFiles.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   }
-  const description = String(sub.description || "").trim()
-    || "The problem statement could not be extracted. Use the original problem page for the full statement.";
-  const title = markdownCell(sub.problemTitle || "Untitled problem");
-  const language = String(sub.language || "text").toLowerCase();
-  const code = String(sub.code || "").replace(/^\uFEFF/, "").trimEnd();
-  const fenceLength = Math.max(3, ...((code.match(/`+/g) || []).map(value => value.length + 1)));
-  const fence = "`".repeat(fenceLength);
-  const difficulty = markdownCell(sub.difficulty || "Unknown");
-  const difficultyColor = ({ Easy: "2ea44f", Medium: "d29922", Hard: "d73a49" })[difficulty] || "6e7781";
-  const platformBadgeLabel = encodeURIComponent(platformName);
-  const platformBadge = `[![${platformName}](https://img.shields.io/badge/${platformBadgeLabel}-Problem%20page-2563eb?style=for-the-badge)](${sub.url})`;
-  let originalBadge = "";
-  if (sub.externalUrl) {
-    let host = "Original problem";
-    let logo = "";
-    try {
-      const url = new URL(sub.externalUrl);
-      if (/leetcode\.com$/i.test(url.hostname)) { host = "LeetCode"; logo = "&logo=leetcode&logoColor=white"; }
-      else if (/geeksforgeeks\.org$/i.test(url.hostname)) { host = "GeeksforGeeks"; logo = "&logo=geeksforgeeks&logoColor=white"; }
-      else if (/codechef\.com$/i.test(url.hostname)) { host = "CodeChef"; logo = "&logo=codechef&logoColor=white"; }
-      else host = url.hostname.replace(/^www\./, "");
-    } catch (_) {}
-    const label = encodeURIComponent(host);
-    originalBadge = `[![${host}](https://img.shields.io/badge/${label}-Original%20problem-111827?style=for-the-badge${logo})](${sub.externalUrl})`;
-  }
-
-  const statement = description
-    .replace(/^Example\s+(\d+)\s*:/gim, "### Example $1")
-    .replace(/^Constraints\s*:/gim, "## Constraints");
-  const metadata = [
-    ["Platform", platformName],
-    ["Platform problem ID", sub.platformProblemId || sub.problemId],
-    ["Canonical problem ID", sub.problemSlug || sub.problemId || toSlug(sub.problemTitle)],
-    ["Difficulty", sub.difficulty || "Unknown"],
-    ["Main topic", sub.mainTopic],
-    ["Subtopic", sub.subtopic || "General (no named subtopic)"],
-    ["Phase", sub.phase],
-    ["Classification status", sub.classificationStatus === "mapped" ? "Mapped" : "Needs review"],
-    ["Classification source", sub.classificationSource],
-    ["Topics", (sub.topics || []).join(", ")],
-    ["Company tags", (sub.companies || []).join(", ")],
-    ["Frequency", sub.frequency],
-    ["AlgoMaster page", sub.url],
-    ["Original problem", sub.externalUrl],
-    ["Language", sub.language],
-    ["Approach", sub.approachName],
-    ["Verdict", "Accepted"],
-    ["Tests passed", sub.passedTests == null ? null : `${sub.passedTests}/${sub.totalTests ?? "N/A"}`],
-    ["Failed tests", sub.failedTests],
-    ["Runtime", sub.runtime == null ? null : `${sub.runtime} ms`],
-    ["Memory", sub.memory == null ? null : `${sub.memory} MB`],
-    ["Last synced", date]
-  ].filter(([, value]) => value != null && String(value).trim() !== "")
-    .map(([key, value]) => `| **${key}** | ${markdownCell(value)} |`).join("\n");
-
-  return `<div align="center">
-
-# ${title}
-
-![Difficulty](https://img.shields.io/badge/Difficulty-${encodeURIComponent(difficulty)}-${difficultyColor}?style=flat-square) ${platformBadge} ${originalBadge}
-
-</div>
-
-## 📝 Problem statement
-
-${statement}
-
-## 💻 Accepted solution
-
-**${markdownCell(sub.language || "Source")}**
-
-${fence}${language}
-${code || "No source code was included in this submission."}
-${fence}
-
-## 📂 Solution files
-
-<!-- SOLUTION-FILES:START -->
-${solutionFiles.map(file => `- [\`${file}\`](./${file})`).join("\n") || "- No solution files found."}
-<!-- SOLUTION-FILES:END -->
-
-<details>
-<summary>📋 Problem and submission metadata</summary>
-
-| Field | Value |
-|---|---|
-${metadata}
-
-</details>
-
----
-*Automatically synced by Code-push.*
-`;
+  return renderPlatformReadme(sub, solutionFiles);
 }
 
 async function listSolutionFiles(token, repo, folder) {

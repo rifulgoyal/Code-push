@@ -35,19 +35,5 @@ jobs:
           npm install
           npm run build
 
-      - name: Run shared extension tests
-        run: |
-          node tests/test-approach-detector.js
-          node tests/test-background-stats.js
-          node tests/test-github-auth.js
-          node tests/test-python-fingerprints.js
-          node tests/test-background-sync.js
-          node tests/test-platform-routing.js
-          node tests/test-release-metadata.js
-
-      - name: Run AlgoMaster integration tests
-        run: |
-          node platforms/algomaster/tests/test-curriculum-parser.js
-          node platforms/algomaster/tests/test-review-card-timer.js
-          node platforms/algomaster/tests/test-submission-classification.js
-          node platforms/algomaster/tests/test-submission-queue.js
+      - name: Run all shared and platform tests
+        run: node scripts/run-tests.js

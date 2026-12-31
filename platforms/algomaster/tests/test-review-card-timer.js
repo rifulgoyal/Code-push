@@ -24,7 +24,7 @@ const context = {
 };
 
 vm.runInNewContext(
-  fs.readFileSync(path.join(__dirname, "../content/algomaster.js"), "utf8"),
+  fs.readFileSync(path.join(__dirname, "../../../shared/content/submission-workflow.js"), "utf8"),
   context
 );
 

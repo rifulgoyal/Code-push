@@ -30,11 +30,40 @@ assert.equal(algoMaster.folder, "AlgoMaster/arrays-and-strings-basics/traversal-
 
 const leetCode = getProblemFolder({
   platform: "LeetCode",
+  platformProblemNumber: "1",
   problemSlug: "two-sum",
   problemTitle: "Two Sum",
-  classificationStatus: "unmapped"
+  difficulty: "Easy",
+  classificationStatus: "needs-review"
 });
-assert.equal(leetCode.folder, "leetcode/uncategorized/general/two-sum");
-assert.match(leetCode.classificationWarning, /No static LeetCode curriculum mapping/);
+assert.equal(leetCode.folder, "leetcode/easy/0001-two-sum");
+assert.equal(leetCode.classificationWarning, "");
+
+const leetCodeAdd = getProblemFolder({
+  platform: "LeetCode",
+  platformProblemNumber: "2235",
+  problemSlug: "add-two-integers",
+  problemTitle: "Add Two Integers",
+  difficulty: "Easy"
+});
+assert.equal(leetCodeAdd.folder, "leetcode/easy/2235-add-two-integers");
+
+const leetCodeMedium = getProblemFolder({
+  platform: "LeetCode",
+  platformProblemNumber: "2",
+  problemSlug: "add-two-numbers",
+  problemTitle: "Add Two Numbers",
+  difficulty: "Medium"
+});
+assert.equal(leetCodeMedium.folder, "leetcode/medium/0002-add-two-numbers");
+
+const missingNumber = getProblemFolder({
+  platform: "LeetCode",
+  problemSlug: "example",
+  problemTitle: "Example",
+  difficulty: "Hard"
+});
+assert.equal(missingNumber.folder, "leetcode/hard/example");
+assert.match(missingNumber.classificationWarning, /problem number was unavailable/);
 
 console.log("Platform routing: existing AlgoMaster layout preserved and future LeetCode folder routing verified.");

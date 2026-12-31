@@ -25,11 +25,28 @@ vm.runInNewContext(source, context);
 const { updateStats, getStats, buildSolutionFile, getProblemFolder, findDuplicateSolution, getNextSolutionFileName, validateSolutionFileName } = context.__PCS_TEST_HOOKS__;
 
 (async () => {
-  await updateStats({ problemId: "shared-category-id", problemSlug: "max-consecutive-ones", difficulty: "Easy", language: "python" });
-  await updateStats({ problemId: "shared-category-id", problemSlug: "length-of-last-word", difficulty: "Easy", language: "python" });
-  await updateStats({ problemId: "max-consecutive-ones", difficulty: "Easy", language: "python" });
-  await updateStats({ problemId: "max-consecutive-ones", difficulty: "Easy", language: "java" });
-  await updateStats({ problemId: "length-of-last-word", difficulty: "Easy", language: "python" });
+  storage.statsVersion = 3;
+  storage.syncedProblems = {
+    "max-consecutive-ones": { difficulty: "easy", languages: ["python"] },
+    "length-of-last-word": { difficulty: "easy", languages: ["python"] }
+  };
+  storage.stats = { easy: 2, medium: 0, hard: 0, total: 2, languages: { python: 2 }, lastSolvedAt: "2026-12-29T00:00:00.000Z" };
+
+  await updateStats({ platform: "LeetCode", problemId: "two-sum", problemSlug: "two-sum", difficulty: "Easy", language: "java" });
+  await updateStats({ platform: "LeetCode", problemId: "two-sum", problemSlug: "two-sum", difficulty: "Easy", language: "python" });
+  await updateStats({ platform: "AlgoMaster", problemId: "max-consecutive-ones", problemSlug: "max-consecutive-ones", difficulty: "Easy", language: "java" });
+  await updateStats({ platform: "AlgoMaster", problemId: "length-of-last-word", problemSlug: "length-of-last-word", difficulty: "Easy", language: "python" });
+
+  assert.equal(storage.statsVersion, 4, "stats should migrate to the platform-scoped version");
+  assert.deepEqual(
+    Object.keys(storage.syncedProblems).sort(),
+    ["algomaster:length-of-last-word", "algomaster:max-consecutive-ones", "leetcode:two-sum"]
+  );
+  assert.equal(storage.syncedProblems["leetcode:two-sum"].languages.length, 2, "languages for one platform problem are grouped");
+  assert.equal(storage.stats.total, 3, "the same slug on different platforms must remain separate");
+  assert.equal(storage.stats.easy, 3);
+  assert.equal(storage.stats.languages.python, 3);
+  assert.equal(storage.stats.languages.java, 2);
 
   const getStatus = () => new Promise(resolve => backgroundMessageListener({ action: "get_status" }, {}, resolve));
   const setAutoPush = enabled => new Promise(resolve => backgroundMessageListener({ action: "set_auto_push", enabled }, {}, resolve));
@@ -42,10 +59,10 @@ const { updateStats, getStats, buildSolutionFile, getProblemFolder, findDuplicat
   assert.equal(disabledStatus.auto_push, false);
   assert.equal((await getStatus()).auto_push, false, "automatic push can be disabled again");
   const stats = await getStats();
-  assert.equal(stats.total, 2, "different problem slugs must count separately even if the API ID is shared");
-  assert.equal(stats.easy, 2);
-  assert.equal(stats.languages.python, 2, "same problem/language pair counts once");
-  assert.equal(stats.languages.java, 1, "another language is a separate implementation");
+  assert.equal(stats.total, 3, "problems remain unique within each platform");
+  assert.equal(stats.easy, 3);
+  assert.equal(stats.languages.python, 3, "same problem/language pair counts once within a platform");
+  assert.equal(stats.languages.java, 2, "languages from both platforms are counted");
   assert.equal(buildSolutionFile({ code: "print('solution')\n\n" }), "print('solution')\n");
   assert.equal(findDuplicateSolution(
     { exactFingerprint: "same", astFingerprint: "new-tree" },

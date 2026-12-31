@@ -10,6 +10,6 @@ A platform integration owns the code that understands that website:
 
 The integration converts a platform submission into the normalized object consumed by the shared background service. It should include a `platform` name along with the problem identifier, language, source code and any available metadata.
 
-The shared background service owns GitHub authentication, destination selection, duplicate detection, atomic commits, README generation and local statistics. It chooses the destination platform folder from the normalized `platform` value; platform code should not reimplement GitHub synchronization.
+The shared background service owns GitHub authentication, destination selection, duplicate detection, atomic commits, README generation and local statistics. The shared content workflow owns serialized analysis, the review card and auto-push behavior. It chooses the destination platform folder from the normalized `platform` value; platform code should not reimplement GitHub synchronization.
 
-Current integration: [AlgoMaster](./algomaster/).
+Current integrations: [AlgoMaster](./algomaster/) and [LeetCode](./leetcode/).

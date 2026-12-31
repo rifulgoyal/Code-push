@@ -24,7 +24,9 @@ function clearAlert(id) {
 function setLoading(btn, loading, label = "") {
   if (loading) {
     btn.disabled = true;
-    btn.innerHTML = `<span class="spinner"></span> ${label || "Loading…"}`;
+    const spinner = document.createElement("span");
+    spinner.className = "spinner";
+    btn.replaceChildren(spinner, document.createTextNode(label || "Loading…"));
   } else {
     btn.disabled = false;
   }
@@ -53,8 +55,15 @@ document.querySelectorAll(".tab").forEach(tab => {
 
 async function init() {
   const oauthSettings = await chrome.storage.local.get("github_client_id");
+  const builtInClientId = String(globalThis.CODE_PUSH_GITHUB_CLIENT_ID || "").trim();
   const clientIdInput = document.getElementById("client-id-input");
-  if (clientIdInput) clientIdInput.value = oauthSettings.github_client_id || "";
+  if (clientIdInput) clientIdInput.value = builtInClientId || oauthSettings.github_client_id || "";
+  if (builtInClientId) {
+    document.getElementById("oauth-setup-guide").hidden = true;
+    document.getElementById("oauth-manual-steps").hidden = true;
+    document.getElementById("oauth-client-field").hidden = true;
+    document.getElementById("oauth-ready-hint").hidden = false;
+  }
 
   const status = await msg("get_status");
 
@@ -86,15 +95,31 @@ function updateBadge(text, active) {
 }
 
 function renderProfile(containerId, status) {
-  const c = document.getElementById(containerId);
-  c.innerHTML = `
-    <img src="${status.github_avatar || "https://github.com/identicons/default.png"}" alt="avatar" />
-    <div>
-      <div class="user-name">${status.github_name || status.github_user || "GitHub User"}</div>
-      <div class="user-sub">@${status.github_user || ""}</div>
-    </div>
-    <span class="connected-badge">✓ Connected</span>
-  `;
+  const container = document.getElementById(containerId);
+  const avatar = document.createElement("img");
+  avatar.alt = "GitHub avatar";
+  try {
+    const url = new URL(String(status.github_avatar || ""));
+    avatar.src = url.protocol === "https:" && url.hostname === "avatars.githubusercontent.com"
+      ? url.href
+      : "https://github.com/identicons/default.png";
+  } catch {
+    avatar.src = "https://github.com/identicons/default.png";
+  }
+
+  const identity = document.createElement("div");
+  const name = document.createElement("div");
+  name.className = "user-name";
+  name.textContent = String(status.github_name || status.github_user || "GitHub User");
+  const username = document.createElement("div");
+  username.className = "user-sub";
+  username.textContent = "@" + String(status.github_user || "");
+  identity.append(name, username);
+
+  const badge = document.createElement("span");
+  badge.className = "connected-badge";
+  badge.textContent = "✓ Connected";
+  container.replaceChildren(avatar, identity, badge);
 }
 
 function renderDashboard(status) {
@@ -115,8 +140,18 @@ function renderDashboard(status) {
   }
 
   const repoLink = document.getElementById("dash-repo-link");
+  repoLink.replaceChildren();
   if (status.selected_repo) {
-    repoLink.innerHTML = `<a href="https://github.com/${status.selected_repo}" target="_blank" style="color: var(--accent); font-size: 11px; text-decoration: none;">Open ↗</a>`;
+    const parts = String(status.selected_repo).split("/");
+    if (parts.length === 2 && parts.every(part => /^[A-Za-z0-9_.-]+$/.test(part))) {
+      const link = document.createElement("a");
+      link.href = "https://github.com/" + parts.map(encodeURIComponent).join("/");
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.style.cssText = "color: var(--accent); font-size: 11px; text-decoration: none;";
+      link.textContent = "Open ↗";
+      repoLink.appendChild(link);
+    }
   }
 }
 
@@ -152,7 +187,7 @@ document.getElementById("btn-save-pat").addEventListener("click", async () => {
 // ── Auth: OAuth Flow ────────────────────────────────────────────────────────
 
 document.getElementById("btn-oauth").addEventListener("click", async () => {
-  const clientId = document.getElementById("client-id-input").value.trim();
+  const clientId = String(globalThis.CODE_PUSH_GITHUB_CLIENT_ID || document.getElementById("client-id-input").value || "").trim();
   if (!clientId) {
     setAlert("auth-alert", "Enter your GitHub OAuth App Client ID first.", "error");
     return;
@@ -196,21 +231,27 @@ document.getElementById("btn-load-repos").addEventListener("click", async () => 
 
   const list = document.getElementById("repo-list");
   list.style.display = "block";
-  list.innerHTML = "";
+  list.replaceChildren();
 
   if (!res.repos || res.repos.length === 0) {
-    list.innerHTML = `<div class="repo-item" style="color: var(--text2);">No repositories found</div>`;
+    const empty = document.createElement("div");
+    empty.className = "repo-item";
+    empty.style.color = "var(--text2)";
+    empty.textContent = "No repositories found";
+    list.appendChild(empty);
     return;
   }
 
   res.repos.forEach(repo => {
     const item = document.createElement("div");
     item.className = "repo-item";
-    item.innerHTML = `
-      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
-      <span class="ri-name">${repo.name}</span>
-      <span class="ri-private">${repo.private ? "🔒" : "🌍"}</span>
-    `;
+    const name = document.createElement("span");
+    name.className = "ri-name";
+    name.textContent = String(repo.name || "");
+    const visibility = document.createElement("span");
+    visibility.className = "ri-private";
+    visibility.textContent = repo.private ? "🔒" : "🌍";
+    item.append(name, visibility);
     item.addEventListener("click", () => {
       document.querySelectorAll(".repo-item").forEach(i => i.classList.remove("selected"));
       item.classList.add("selected");
