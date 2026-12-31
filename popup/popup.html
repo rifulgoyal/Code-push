@@ -337,12 +337,21 @@
 
   <!-- PAT Tab -->
   <div id="tab-pat">
-    <div class="settings-hint">
-      ℹ️ <strong>Recommended:</strong> Create a GitHub PAT with <code>repo</code> scope at <strong>Settings → Developer settings → Personal access tokens</strong>
-    </div>
+    <details class="settings-hint" open>
+      <summary><strong>Create a fine-grained GitHub token</strong></summary>
+      <ol style="margin:8px 0 0 18px; line-height:1.6;">
+        <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer" style="color:var(--accent);">Open GitHub fine-grained tokens</a> (Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token).</li>
+        <li>Give the token a name, such as <strong>Code-push</strong>, and choose an expiry date.</li>
+        <li>Set the resource owner to your GitHub account.</li>
+        <li>Under <strong>Repository access</strong>, select <strong>Only select repositories</strong> and choose every existing destination repository Code-push will use. Choose <strong>All repositories</strong> if you also want Code-push to create repositories or use repositories you add later.</li>
+        <li>Under <strong>Repository permissions</strong>, set <strong>Contents</strong> to <strong>Read and write</strong>. Keep <strong>Metadata</strong> at <strong>Read-only</strong> (GitHub normally selects this automatically).</li>
+        <li>Under <strong>Account permissions</strong>, set <strong>Repository creation</strong> to <strong>Read and write</strong> only if you plan to use Code-push's <strong>Create New</strong> repository option. This is not needed when using existing repositories only.</li>
+        <li>Select <strong>Generate token</strong>, copy the token, and paste it below. GitHub shows the generated value only once.</li>
+      </ol>
+    </details>
     <div class="field">
       <label>GitHub Personal Access Token</label>
-      <input type="password" id="pat-input" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" />
+      <input type="password" id="pat-input" placeholder="github_pat_xxxxxxxxxxxxxxxxxxxx" autocomplete="off" />
     </div>
     <button class="btn btn-github" id="btn-save-pat">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
@@ -353,16 +362,19 @@
 
   <!-- OAuth Device Flow Tab -->
   <div id="tab-oauth" style="display:none;">
-    <div class="settings-hint">
-      <strong>One-time setup:</strong> Register a GitHub OAuth App, enable <strong>Device Flow</strong>, and copy its Client ID here. You do not need a Client Secret or a redirect URL for authorization.
+    <div class="settings-hint" id="oauth-setup-guide">
+      <strong>For an unpacked/source build only:</strong> If the publisher has not configured the shared Code-push OAuth Client ID, create a GitHub OAuth App, enable Device Flow, and enter its public Client ID. Published builds should use the publisher's configured ID so users do not create their own app.
     </div>
-    <ol style="margin: 0 0 12px 18px; padding: 0; color: var(--text2); font-size: 11px; line-height: 1.55;">
+    <div class="settings-hint" id="oauth-ready-hint" hidden>
+      Code-push's GitHub app is configured. Continue with GitHub; the verification code will be copied and the GitHub approval page will open automatically.
+    </div>
+    <ol id="oauth-manual-steps" style="margin: 0 0 12px 18px; padding: 0; color: var(--text2); font-size: 11px; line-height: 1.55;">
       <li>Open <a href="https://github.com/settings/developers" target="_blank" rel="noreferrer" style="color: var(--accent);">GitHub Developer settings</a> → OAuth Apps → New OAuth App.</li>
       <li>Set the homepage to <code>https://github.com/rifulgoyal/Code-push</code>. Use <code>https://github.com/login/device</code> as the required callback URL; Device Flow does not use it.</li>
       <li>Check <strong>Enable Device Flow</strong>. Leave token expiration enabled if GitHub shows that option.</li>
       <li>Register the app, then copy its <strong>Client ID</strong> below. Never paste a Client Secret.</li>
     </ol>
-    <div class="field">
+    <div class="field" id="oauth-client-field">
       <label>OAuth App Client ID</label>
       <input type="text" id="client-id-input" placeholder="Iv1.xxxxxxxxxxxx" autocomplete="off" />
     </div>
@@ -448,6 +460,7 @@
   <button class="btn btn-danger" id="btn-logout" style="margin-top: 8px;">Disconnect GitHub</button>
 </div>
 
+<script src="../auth-config.js"></script>
 <script src="popup.js"></script>
 </body>
 </html>

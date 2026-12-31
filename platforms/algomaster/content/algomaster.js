@@ -76,6 +76,7 @@
     const result = data.response || {};
 
     if (!isConfirmedAcceptedSubmission(data.requestKind, request, result)) return;
+    window.CodePushSubmissionWorkflow.showToast("Problem solved! Code-push is checking your solution…", "info", "", 0);
     if (!request.code || !request.problemId) {
       window.CodePushSubmissionWorkflow.showToast("Accepted response detected, but code or problem ID was missing.", "warning");
       return;

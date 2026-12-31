@@ -1,6 +1,7 @@
 const DEVICE_CODE_URL = "https://github.com/login/device/code";
 const ACCESS_TOKEN_URL = "https://github.com/login/oauth/access_token";
 const DEVICE_VERIFICATION_URL = "https://github.com/login/device";
+const BUILT_IN_CLIENT_ID = String(globalThis.CODE_PUSH_GITHUB_CLIENT_ID || "").trim();
 
 const statusEl = document.getElementById("auth-status");
 const codePanel = document.getElementById("code-panel");
@@ -104,8 +105,12 @@ async function startAuthorization() {
 
   try {
     const settings = await chrome.storage.local.get("github_client_id");
-    const clientId = String(settings.github_client_id || "").trim();
-    if (!clientId) throw new Error("No OAuth Client ID is saved. Return to the Code-push popup and enter it first.");
+    const clientId = BUILT_IN_CLIENT_ID || String(settings.github_client_id || "").trim();
+    if (!clientId) throw new Error("The Code-push OAuth Client ID is not configured. Use a PAT or configure an OAuth App Client ID.");
+    if (BUILT_IN_CLIENT_ID) {
+      const saved = await chrome.runtime.sendMessage({ action: "save_settings", clientId });
+      if (!saved?.success) throw new Error(saved?.error || "Could not save the publisher OAuth Client ID.");
+    }
 
     const device = await postForm(DEVICE_CODE_URL, {
       client_id: clientId,
@@ -117,9 +122,26 @@ async function startAuthorization() {
     }
 
     codeInput.value = device.user_code;
-    document.getElementById("verification-link").href = device.verification_uri || DEVICE_VERIFICATION_URL;
+    const verificationUrl = device.verification_uri || DEVICE_VERIFICATION_URL;
+    document.getElementById("verification-link").href = verificationUrl;
     codePanel.hidden = false;
-    setStatus("Code ready. Open GitHub, enter the code, and approve Code-push.");
+
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(device.user_code);
+      copied = true;
+    } catch (error) {
+      console.warn("[Code-push] Automatic verification-code copy failed.", error);
+    }
+
+    setStatus(copied
+      ? "Code copied. GitHub is opening in a new tab; paste it there and approve Code-push."
+      : "Code ready. Use Copy if needed, open GitHub, and approve Code-push.");
+    try {
+      await chrome.tabs.create({ url: verificationUrl });
+    } catch (error) {
+      console.warn("[Code-push] Could not open the GitHub verification page.", error);
+    }
     await pollForAuthorization(clientId, device);
   } catch (error) {
     if (!cancelled) {

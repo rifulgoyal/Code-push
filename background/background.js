@@ -1,4 +1,5 @@
 import { parse as parsePython } from "../vendor/python-ast.mjs";
+import "../auth-config.js";
 import { buildReadme as renderPlatformReadme } from "./readme-dispatcher.js";
 import "../analysis/fingerprints.js";
 import "../analysis/approach-detector.js";
@@ -23,6 +24,7 @@ function enqueueGitHubPush(submission) {
 // ── GitHub OAuth token handling ────────────────────────────────────────────
 
 const GITHUB_OAUTH_TOKEN_URL = "https://github.com/login/oauth/access_token";
+const GITHUB_OAUTH_CLIENT_ID = String(globalThis.CODE_PUSH_GITHUB_CLIENT_ID || "").trim();
 let tokenRefreshPromise = null;
 
 function getOAuthErrorMessage(data, fallback) {
@@ -110,7 +112,7 @@ async function getGitHubToken() {
         "Content-Type": "application/x-www-form-urlencoded"
       },
       body: new URLSearchParams({
-        client_id: stored.github_client_id || "",
+        client_id: stored.github_client_id || GITHUB_OAUTH_CLIENT_ID,
         grant_type: "refresh_token",
         refresh_token: stored.github_refresh_token
       })

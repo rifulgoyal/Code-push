@@ -7,6 +7,7 @@ const root = path.join(__dirname, "..");
 const backgroundSource = fs.readFileSync(path.join(root, "background/background.js"), "utf8")
   .replace(/^import\s+[^\n]+;\s*\r?\n/gm, "");
 const authSource = fs.readFileSync(path.join(root, "auth.js"), "utf8");
+const authConfigSource = fs.readFileSync(path.join(root, "auth-config.js"), "utf8");
 const popupHtml = fs.readFileSync(path.join(root, "popup/popup.html"), "utf8");
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
 
@@ -42,6 +43,15 @@ function makeContext(fetchImpl, initialStorage = {}) {
   assert.match(authSource, /slow_down/);
   assert.match(authSource, /expired_token/);
   assert.match(authSource, /verification_uri/);
+  assert.match(authSource, /navigator\.clipboard\.writeText\(device\.user_code\)/);
+  assert.match(authSource, /chrome\.tabs\.create\(\{ url: verificationUrl \}\)/);
+  assert.match(authConfigSource, /CODE_PUSH_GITHUB_CLIENT_ID/);
+  assert.match(backgroundSource, /GITHUB_OAUTH_CLIENT_ID/);
+  assert.ok(manifest.permissions.includes("clipboardWrite"));
+  assert.match(popupHtml, /fine-grained GitHub token/i);
+  assert.match(popupHtml, /Contents/);
+  assert.match(popupHtml, /Metadata/);
+  assert.match(popupHtml, /Repository creation/);
   assert.doesNotMatch(authSource, /client_secret/i);
   assert.doesNotMatch(backgroundSource, /message\.clientSecret|authorizeGitHub|chrome\.identity|response_type=token/);
   assert.match(backgroundSource, /\}\)\(\)\.catch\(error =>/);

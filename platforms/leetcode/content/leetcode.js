@@ -151,7 +151,10 @@
       return;
     }
 
-    record.accepted = true;
+    if (!record.accepted) {
+      record.accepted = true;
+      window.CodePushSubmissionWorkflow.showToast("Problem solved! Code-push is preparing your solution…", "info", "", 0);
+    }
     record.finalResult = result;
     maybeProcess(record);
   }

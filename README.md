@@ -79,25 +79,26 @@ node tests/test-release-metadata.js
 
 ## GitHub authentication
 
-Code-push supports a GitHub Personal Access Token (PAT) and GitHub OAuth Device Flow. OAuth is recommended after the initial Client ID setup.
+Code-push supports GitHub OAuth Device Flow and fine-grained Personal Access Tokens (PATs). OAuth is the preferred option when the publisher has configured the shared Code-push OAuth Client ID.
 
-### Set up OAuth Device Flow
+### OAuth Device Flow
 
-1. On GitHub, open **Settings → Developer settings → OAuth Apps** and click **New OAuth App** (or **Register a new application**).
-2. Set **Application name** to `Code-push`.
-3. Set **Homepage URL** to `https://github.com/rifulgoyal/Code-push`.
-4. GitHub requires an **Authorization callback URL** when registering an OAuth App. Enter the same public Code-push repository URL, `https://github.com/rifulgoyal/Code-push`. Device Flow does not use this callback URL.
-5. Select **Enable Device Flow** before registering the app.
-6. Leave **Expire user access tokens** enabled when that option is shown. Code-push requests the `offline_access` scope and stores the refresh token so it can renew an expired access token.
-7. Register the app and copy its **Client ID**. Do not copy or enter the Client Secret; Code-push never needs it.
+The extension publisher registers one GitHub OAuth App with **Enable Device Flow** switched on, then places its public Client ID in `auth-config.js` before publishing a release. The Client ID is public; do not put a Client Secret in the extension.
 
-In the Code-push popup, open **OAuth Device Flow**, paste the Client ID, and click **Continue with GitHub**. A separate authorization tab will show a one-time code. Open the GitHub verification page from that tab, sign in, enter the code, and approve the requested `repo` access. Return to the Code-push tab; it will detect approval and connect the account. The code expires after 15 minutes, so restart authorization if it expires.
+Once configured, users click **Continue with GitHub**. Code-push requests a one-time device code, copies it to the clipboard when permitted, opens GitHub's device verification page, and waits for approval. Users paste the code and approve access. Keep the Code-push authorization tab open until it confirms the connection.
 
-The Client ID is a public identifier, not a secret. Access and refresh tokens are stored locally in browser extension storage. The access token is refreshed before expiry; if the refresh token itself expires or is revoked, connect GitHub again.
+A source/unpacked build with a blank `auth-config.js` value retains the manual Client ID field as a developer fallback. GitHub Device Flow still requires an OAuth App Client ID; automatic copying does not remove that protocol requirement.
 
-### Use a Personal Access Token instead
+### Create a fine-grained Personal Access Token
 
-Create a GitHub **classic** Personal Access Token with the `repo` scope, paste it into the **Personal Access Token** tab, and click **Connect with Token**. Treat the token like a password: never commit it, share it, or paste it into an issue.
+1. Open [GitHub fine-grained tokens](https://github.com/settings/personal-access-tokens/new), or go to **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**.
+2. Enter a token name such as `Code-push`, choose an expiry date, and set the resource owner to your GitHub account.
+3. Under **Repository access**, select **Only select repositories** and choose every destination repository Code-push should access. Choose **All repositories** if you plan to create repositories from Code-push or use repositories you add later.
+4. Under **Repository permissions**, set **Contents** to **Read and write**. Keep **Metadata** at **Read-only** (GitHub normally selects it automatically). These permissions allow Code-push to list repositories and write solution files.
+5. Also under **Repository permissions**, set **Repository creation** to **Write** only if you want to use Code-push's **Create New** repository option. Skip this permission when you will use existing repositories only.
+6. Select **Generate token**, copy it, and paste it into the **Personal Access Token** field. GitHub only displays the generated token once.
+
+Treat a PAT like a password. The token is saved in Chrome extension local storage and its access is limited by the repositories and permissions you selected.
 
 ## Submission destination
 

@@ -55,8 +55,15 @@ document.querySelectorAll(".tab").forEach(tab => {
 
 async function init() {
   const oauthSettings = await chrome.storage.local.get("github_client_id");
+  const builtInClientId = String(globalThis.CODE_PUSH_GITHUB_CLIENT_ID || "").trim();
   const clientIdInput = document.getElementById("client-id-input");
-  if (clientIdInput) clientIdInput.value = oauthSettings.github_client_id || "";
+  if (clientIdInput) clientIdInput.value = builtInClientId || oauthSettings.github_client_id || "";
+  if (builtInClientId) {
+    document.getElementById("oauth-setup-guide").hidden = true;
+    document.getElementById("oauth-manual-steps").hidden = true;
+    document.getElementById("oauth-client-field").hidden = true;
+    document.getElementById("oauth-ready-hint").hidden = false;
+  }
 
   const status = await msg("get_status");
 
@@ -180,7 +187,7 @@ document.getElementById("btn-save-pat").addEventListener("click", async () => {
 // ── Auth: OAuth Flow ────────────────────────────────────────────────────────
 
 document.getElementById("btn-oauth").addEventListener("click", async () => {
-  const clientId = document.getElementById("client-id-input").value.trim();
+  const clientId = String(globalThis.CODE_PUSH_GITHUB_CLIENT_ID || document.getElementById("client-id-input").value || "").trim();
   if (!clientId) {
     setAlert("auth-alert", "Enter your GitHub OAuth App Client ID first.", "error");
     return;

@@ -9,6 +9,7 @@
     if (!submissionKey || !submission || typeof submission !== "object") return Promise.resolve(false);
     if (completedSubmissionKeys.has(submissionKey) || pendingSubmissionKeys.has(submissionKey)) return Promise.resolve(false);
     pendingSubmissionKeys.add(submissionKey);
+    showToast("Problem solved! Code-push is checking your solution…", "info", "", 0);
     const job = submissionQueue.then(async () => {
       let keepPending = false;
       try {
@@ -30,7 +31,7 @@
         };
         const status = await chrome.runtime.sendMessage({ action: "get_status" });
         if (status?.auto_push === true) {
-          showToast("Accepted! Auto-pushing new solution…", "info");
+          showToast("Accepted! Auto-pushing new solution…", "info", "", 0);
           const response = await chrome.runtime.sendMessage({ action: "push_submission", submission: preparedSubmission });
           handlePushResponse(response, submissionKey);
           return true;
@@ -221,11 +222,12 @@
     [approachInput, filenameInput].forEach(input => input.addEventListener("keydown", event => {
       if (event.key === "Enter") { event.preventDefault(); push(); }
     }));
+    document.getElementById("push-code-solutions-toast")?.remove();
     stack.appendChild(card);
     return true;
   }
 
-  function showToast(message, type = "info", link = "") {
+  function showToast(message, type = "info", link = "", duration = 7000) {
     document.getElementById("push-code-solutions-toast")?.remove();
     const colors = { info: "#2563eb", success: "#16a34a", warning: "#d97706", error: "#dc2626" };
     const toast = document.createElement("div");
@@ -239,7 +241,7 @@
       toast.appendChild(anchor);
     }
     document.body.appendChild(toast);
-    setTimeout(() => toast.remove(), 7000);
+    if (duration > 0) setTimeout(() => toast.remove(), duration);
   }
 
   window.CodePushSubmissionWorkflow = { processSubmission, showToast };
