@@ -63,7 +63,12 @@ function response(status, data) {
     subtopic: "Traversal",
     classificationStatus: "mapped",
     language: "python",
-    code: "class Solution:\\n    def solve(self, nums):\\n        nums.sort()\\n        return nums[-1]",
+    code: [
+      "class Solution:",
+      "    def solve(self, nums):",
+      "        nums.sort()",
+      "        return nums[-1]"
+    ].join("\n"),
     approachCatalogue: ["Approach 1: Sorting"]
   });
   assert.equal(approachAnalysis.success, true);
